@@ -562,8 +562,8 @@ async function activateHostMode(api) {
       closeSidePane();
     });
 
-    actions.append(swap, promote, close);
-    header.append(titleGroup, actions);
+    actions.append(close, swap, promote);
+    header.append(actions, titleGroup);
 
     const body = doc.createElement("div");
     body.className = "cx-ds-body";

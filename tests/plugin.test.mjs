@@ -110,4 +110,6 @@ test("style.css contains host frame shrink and guest sidebar hide rules", async 
   assert.match(css, /html\[data-cx-dual-session-open="1"\]\s+\[data-cx-region="app"\]/);
   assert.match(css, /html\[data-cx-dual-session-guest="1"\]\s+\[data-cx-region="app"\]/);
   assert.match(css, /\[data-cx-region="sidebar"\]/);
+  assert.match(css, /\[data-conversation-header-corner\]/);
+  assert.match(css, /\[data-sidebar-right-expand\]/);
 });

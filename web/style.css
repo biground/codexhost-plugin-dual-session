@@ -79,15 +79,19 @@ body[data-ds-dark-theme] .cx-ds-pane {
 .cx-ds-header {
   flex: 0 0 auto;
   height: 44px;
-  padding: 0 10px 0 12px;
+  padding: 0 12px 0 10px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
   background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base, #f7f8fa));
   border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.2));
   box-sizing: border-box;
   transition: background-color 220ms ease;
+}
+
+html[data-windows-titlebar] .cx-ds-header {
+  padding-right: 144px;
 }
 
 .cx-ds-pane.is-flash .cx-ds-header {
@@ -303,6 +307,8 @@ html[data-cx-dual-session-guest="1"] [data-cx-region="app"]::before {
 html[data-cx-dual-session-guest="1"] [data-cx-region="app"] > :has([data-cx-region="sidebar"]),
 html[data-cx-dual-session-guest="1"] [data-phone-drawer],
 html[data-cx-dual-session-guest="1"] [data-shell-leading],
-html[data-cx-dual-session-guest="1"] [data-rightbar-col] {
+html[data-cx-dual-session-guest="1"] [data-rightbar-col],
+html[data-cx-dual-session-guest="1"] [data-conversation-header-corner],
+html[data-cx-dual-session-guest="1"] [data-sidebar-right-expand] {
   display: none !important;
 }
