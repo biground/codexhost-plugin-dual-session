@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 2,
+  "id": "dual-session",
+  "name": {
+    "en": "Dual Session",
+    "zh-CN": "会话双开"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "Add an \"Open in Side Pane\" action to the sidebar session menu so you can view two sessions side by side and swap them with one click.",
+    "zh-CN": "在左侧会话右键/更多菜单中添加「在侧栏中打开」，支持桌面端双开两个会话并一键互换主副工作区。"
+  },
+  "details": {
+    "en": "## Features\n\n- **Open in Side Pane**: Adds an **Open in Side Pane** option to every session's right-click and `...` More menu in the left sidebar on desktop viewports.\n- **Single Reusable Side Pane**: Keeps at most one secondary session pane open at a time. Opening another session seamlessly replaces the side pane content without recreating the frame.\n- **One-Click Swap**: Swap the main workspace session and the side pane session in place with a single click.\n- **Resizable Side-by-Side Layout**: Drag the left divider to resize the side pane; your preferred width is remembered automatically.\n\n## Notes\n\n- Designed for CodexHost Web on desktop screens (automatically disabled on narrow/mobile viewports).",
+    "zh-CN": "## 核心功能\n\n- **在侧栏中打开**：在左侧会话的右键菜单与 `...` 更多菜单中添加 **「在侧栏中打开」**，点击后在右侧展开副窗对照查看。\n- **单副窗无缝复用**：全页仅保留 1 个副窗；再次对其他会话点击「在侧栏中打开」时直接无刷新替换副窗内容，轻量不卡顿。\n- **一键互换主副工作区**：点击副窗顶栏的 **「互换主副」** 按钮，即可原地交换主工作区与副窗中的两个会话。\n- **自由拖拽调宽**：拖动副窗左边缘分割线即可调整宽度，并自动记忆偏好宽度。\n\n## 说明\n\n- 仅面向 CodexHost Web 桌面端（窄屏/手机端自动禁用，不注入菜单也不显示侧栏）。"
+  },
+  "author": "biground",
+  "repository": "https://github.com/biground/codexhost-plugin-dual-session",
+  "categories": ["interface", "workflow"],
+  "icon": "assets/icon.png",
+  "screenshots": ["assets/preview.png"],
+  "settingsSchema": [
+    {
+      "key": "paneWidth",
+      "type": "number",
+      "label": {
+        "en": "Default Side Pane Width (px)",
+        "zh-CN": "默认副窗宽度（像素）"
+      },
+      "description": {
+        "en": "Initial width of the side session pane in pixels (340–960). Dragging the divider updates this value automatically.",
+        "zh-CN": "副窗展开时的默认宽度（340–960 像素）；拖拽分割线后会自动更新。"
+      },
+      "min": 340,
+      "max": 960,
+      "step": 10,
+      "default": 480
+    }
+  ],
+  "web": {
+    "apiVersion": 1,
+    "entry": "web/index.mjs",
+    "style": "web/style.css"
+  }
+}

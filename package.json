@@ -1,0 +1,13 @@
+{
+  "name": "codexhost-dual-session",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CodexHost Web extension (manifestVersion 2): open a second session in a resizable side pane and swap it with the main workspace.",
+  "scripts": {
+    "assets": "node scripts/generate-assets.mjs",
+    "build": "node scripts/generate-assets.mjs && node scripts/build-zip.mjs",
+    "test": "node --test tests/plugin.test.mjs"
+  },
+  "license": "MIT"
+}

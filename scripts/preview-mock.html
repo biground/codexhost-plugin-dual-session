@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodexHost Dual Session Preview</title>
+  <link rel="stylesheet" href="../web/style.css" />
+  <style>
+    :root {
+      --dsw-alias-bg-base: #13151a;
+      --dsw-specific-sidebar-fill: #181b21;
+      --dsw-alias-border-l3: rgba(255, 255, 255, 0.11);
+      --dsw-alias-label-primary: #eef1f6;
+      --dsw-alias-label-secondary: #98a2b3;
+      --dsw-alias-fill-hover: rgba(255, 255, 255, 0.07);
+      --dsw-alias-brand-primary: #3b82f6;
+      --cx-ds-pane-width: 540px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #13151a;
+      color: var(--dsw-alias-label-primary);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 268px minmax(0, 1fr);
+      width: calc(100% - var(--cx-ds-pane-width));
+      height: 100%;
+      background: var(--dsw-specific-sidebar-fill);
+    }
+
+    /* Left sidebar */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      border-right: 1px solid var(--dsw-alias-border-l3);
+      background: #161920;
+      position: relative;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 12px;
+    }
+
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: #f4f6fa;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: #7c8597;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: #c5ccd9;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .nav-btn.primary {
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.34);
+      color: #93c5fd;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 8px 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #7e8799;
+      letter-spacing: 0.02em;
+    }
+
+    .ws-group {
+      padding: 6px 8px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #98a2b3;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .session-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      color: #cfd6e3;
+      font-size: 12.5px;
+      margin-bottom: 2px;
+      position: relative;
+    }
+
+    .session-row.is-active {
+      background: rgba(59, 130, 246, 0.16);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    .session-row.is-side {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    .row-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #4b5563;
+      flex: 0 0 auto;
+    }
+
+    .row-dot.running {
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+    }
+
+    .row-dot.blue {
+      background: #3b82f6;
+    }
+
+    .row-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .row-time {
+      font-size: 11px;
+      color: #6b7280;
+      flex: 0 0 auto;
+    }
+
+    .row-more {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #e5e7eb;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+
+    /* Floating context menu */
+    .context-menu {
+      position: absolute;
+      left: 34px;
+      top: 344px;
+      width: 214px;
+      padding: 6px;
+      border-radius: 11px;
+      background: #1d212b;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+      z-index: 60;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      color: #dce2ec;
+    }
+
+    .menu-item.highlight {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      font-weight: 600;
+      border: 1px solid rgba(59, 130, 246, 0.38);
+    }
+
+    .menu-item.danger {
+      color: #f87171;
+    }
+
+    .menu-sep {
+      height: 1px;
+      margin: 5px 4px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .menu-shortcut {
+      margin-left: auto;
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    /* Main conversation column */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      background: #13151a;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 44px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--dsw-alias-border-l3);
+      background: #161920;
+    }
+
+    .topbar-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      color: #dbeafe;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .topbar-meta {
+      font-size: 11.5px;
+      color: #7e8799;
+    }
+
+    .chat-scroll {
+      flex: 1 1 auto;
+      padding: 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 12px 12px 4px 12px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 13px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+    }
+
+    .msg-assistant {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: #e2e7f0;
+      font-size: 13px;
+    }
+
+    .diff-card {
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #181c24;
+      overflow: hidden;
+    }
+
+    .diff-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .diff-row:last-child {
+      border-bottom: 0;
+    }
+
+    .diff-path {
+      color: #cbd5e1;
+    }
+
+    .diff-stat {
+      display: flex;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .stat-add { color: #4ade80; }
+    .stat-del { color: #f87171; }
+
+    .code-block {
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #0f1116;
+      padding: 12px 14px;
+      font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #d4dce8;
+      white-space: pre;
+    }
+
+    .kw { color: #c084fc; }
+    .fn { color: #60a5fa; }
+    .str { color: #4ade80; }
+    .cm { color: #64748b; }
+    .num { color: #fbbf24; }
+
+    .bullet-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: #d4dce8;
+    }
+
+    .bullet-list strong {
+      color: #f8fafc;
+    }
+
+    .inline-code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 12px 20px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: #13151a;
+    }
+
+    .composer {
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #191d26;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .composer-placeholder {
+      color: #6b7280;
+      font-size: 13px;
+    }
+
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .composer-tags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .chip.model {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.3);
+      color: #93c5fd;
+    }
+
+    .send-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      color: #8b95a7;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 8px;
+    }
+
+    /* Highlight resizer gently in preview */
+    .cx-ds-resizer::after {
+      background: rgba(59, 130, 246, 0.55);
+    }
+
+    .side-chat-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #13151a;
+    }
+  </style>
+</head>
+<body data-ds-dark-theme="1">
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">CH</div>
+        <div class="brand-text">
+          <span class="brand-title">CodexHost Web</span>
+          <span class="brand-sub">Workspace · Dual Session</span>
+        </div>
+      </div>
+
+      <div class="nav-btn primary">+ 新会话</div>
+      <div class="nav-btn">↓ 导入会话</div>
+      <div class="nav-btn">⌘ 插件</div>
+
+      <div class="section-head">
+        <span>会话</span>
+        <span>最近 ▾</span>
+      </div>
+
+      <div class="ws-group">▸ acme-commerce</div>
+      <div class="session-row is-active">
+        <span class="row-dot blue"></span>
+        <span class="row-title">重构订单结算状态机</span>
+        <span class="row-more">···</span>
+      </div>
+      <div class="session-row is-side">
+        <span class="row-dot running"></span>
+        <span class="row-title">排查 WebSocket 断线重连</span>
+        <span class="cx-ds-row-badge-wrap"><span class="cx-ds-row-badge">侧栏</span></span>
+      </div>
+      <div class="session-row">
+        <span class="row-dot"></span>
+        <span class="row-title">优化移动端表格虚拟滚动</span>
+        <span class="row-time">18分</span>
+      </div>
+      <div class="session-row">
+        <span class="row-dot"></span>
+        <span class="row-title">补充支付回调幂等单测</span>
+        <span class="row-time">1小时</span>
+      </div>
+
+      <div class="ws-group" style="margin-top: 10px;">▸ design-system</div>
+      <div class="session-row">
+        <span class="row-dot"></span>
+        <span class="row-title">梳理暗色模式语义 Token</span>
+        <span class="row-time">3小时</span>
+      </div>
+      <div class="session-row">
+        <span class="row-dot"></span>
+        <span class="row-title">统一弹窗键盘无障碍焦点</span>
+        <span class="row-time">昨天</span>
+      </div>
+
+      <!-- Context Menu demonstrating "在侧栏中打开" -->
+      <div class="context-menu">
+        <div class="menu-item highlight">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="9.5" y1="2.5" x2="9.5" y2="13.5"/></svg>
+          <span>在侧栏中打开</span>
+        </div>
+        <div class="menu-sep"></div>
+        <div class="menu-item">☆ <span>置顶会话</span></div>
+        <div class="menu-item">✎ <span>重命名</span><span class="menu-shortcut">Ctrl+Alt+G</span></div>
+        <div class="menu-item">⑂ <span>分叉会话</span><span class="menu-shortcut">Ctrl+Shift+F</span></div>
+        <div class="menu-item">⧉ <span>复制会话链接</span></div>
+        <div class="menu-item">▤ <span>归档会话</span><span class="menu-shortcut">Ctrl+Alt+A</span></div>
+        <div class="menu-sep"></div>
+        <div class="menu-item danger">✕ <span>删除会话</span></div>
+      </div>
+
+      <div class="sidebar-footer">⚙ 设置</div>
+    </aside>
+
+    <!-- Main Workspace Conversation -->
+    <main class="main-col">
+      <div class="topbar">
+        <div class="topbar-pill">主工作区 · 重构订单结算状态机</div>
+        <span class="topbar-meta">acme-commerce · main</span>
+      </div>
+
+      <div class="chat-scroll">
+        <div class="msg-user">把订单结算流程里的支付中、部分退款和超时关闭统一收拢到状态机里，补齐状态迁移单测。</div>
+
+        <div class="msg-assistant">
+          <div>已完成状态机收拢，所有非法迁移会在边界层显式拒绝，并同步更新了 3 个核心文件：</div>
+          <div class="diff-card">
+            <div class="diff-row">
+              <span class="diff-path">src/checkout/order-state-machine.ts</span>
+              <span class="diff-stat"><span class="stat-add">+118</span><span class="stat-del">-42</span></span>
+            </div>
+            <div class="diff-row">
+              <span class="diff-path">src/checkout/payment-webhook.ts</span>
+              <span class="diff-stat"><span class="stat-add">+34</span><span class="stat-del">-19</span></span>
+            </div>
+            <div class="diff-row">
+              <span class="diff-path">tests/checkout/order-state-machine.test.ts</span>
+              <span class="diff-stat"><span class="stat-add">+96</span><span class="stat-del">-0</span></span>
+            </div>
+          </div>
+
+          <div class="code-block"><span class="kw">export const</span> TRANSITIONS = {
+  pending: [<span class="str">"paying"</span>, <span class="str">"expired"</span>, <span class="str">"cancelled"</span>],
+  paying: [<span class="str">"paid"</span>, <span class="str">"failed"</span>, <span class="str">"expired"</span>],
+  paid: [<span class="str">"partial_refunded"</span>, <span class="str">"refunded"</span>, <span class="str">"settled"</span>],
+} <span class="kw">as const</span>;
+
+<span class="kw">export function</span> <span class="fn">assertTransition</span>(from: OrderState, to: OrderState) {
+  <span class="kw">if</span> (!TRANSITIONS[from]?.includes(to)) {
+    <span class="kw">throw new</span> Error(<span class="str">`Invalid transition: ${from} -&gt; ${to}`</span>);
+  }
+}</div>
+
+          <ul class="bullet-list">
+            <li><strong>幂等保护</strong>：重复支付回调命中 <span class="inline-code">paid</span> 终态时直接返回成功，不重复记账。</li>
+            <li><strong>单测覆盖</strong>：18 条状态迁移矩阵用例全部通过，可直接对照右侧联调日志核验。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="composer-wrap">
+        <div class="composer">
+          <div class="composer-placeholder">发消息或创建任务、/ 调用指令、@ 文件或对话…</div>
+          <div class="composer-bar">
+            <div class="composer-tags">
+              <span class="chip">Workspace: acme-commerce</span>
+              <span class="chip model">Codex · High</span>
+            </div>
+            <span class="send-btn">↑</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dual Session Side Pane (using real plugin CSS classes) -->
+  <aside class="cx-ds-pane" data-cx-ds-pane="1">
+    <div class="cx-ds-resizer" role="separator" aria-orientation="vertical"></div>
+
+    <header class="cx-ds-header">
+      <div class="cx-ds-title-group">
+        <span class="cx-ds-header-icon">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.5" width="12.5" height="11" rx="2"/><line x1="9.5" y1="2.5" x2="9.5" y2="13.5"/></svg>
+        </span>
+        <span class="cx-ds-dot is-running"></span>
+        <span class="cx-ds-title">排查 WebSocket 断线重连</span>
+      </div>
+      <div class="cx-ds-actions">
+        <button type="button" class="cx-ds-btn cx-ds-btn-swap">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.25 13.75 5.5 11.5 7.75"/><path d="M2.25 5.5h11.5"/><path d="M4.5 12.75 2.25 10.5 4.5 8.25"/><path d="M13.75 10.5H2.25"/></svg>
+          <span class="cx-ds-btn-text">互换</span>
+        </button>
+        <button type="button" class="cx-ds-btn cx-ds-btn-icon" title="在主工作区打开并关闭侧栏">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.25 9.75 12.5 3.5"/><path d="M8.5 3.5h4v4"/><path d="M12.5 9.25v2.5a1.25 1.25 0 0 1-1.25 1.25h-7a1.25 1.25 0 0 1-1.25-1.25v-7A1.25 1.25 0 0 1 4.25 3.5h2.5"/></svg>
+        </button>
+        <button type="button" class="cx-ds-btn cx-ds-btn-icon cx-ds-btn-close" title="关闭侧栏副窗">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="cx-ds-body">
+      <div class="side-chat-wrap">
+        <div class="chat-scroll" style="padding: 16px 18px;">
+          <div class="msg-user" style="max-width: 88%;">弱网切换 Wi-Fi 后心跳超时没有触发退避重连，帮我定位根因并修复。</div>
+
+          <div class="msg-assistant">
+            <div>已定位根因：浏览器从休眠恢复时，<span class="inline-code">pongTimer</span> 在旧 socket 关闭回调之前被清空，导致重连调度被跳过。</div>
+
+            <ul class="bullet-list">
+              <li><strong>心跳 watchdog</strong>：为每次连接分配递增 <span class="inline-code">generation</span>，丢弃过期 socket 事件。</li>
+              <li><strong>指数退避 + 抖动</strong>：重连间隔按 <span class="inline-code">500ms → 1s → 2s → 4s</span>（上限 15s）退避。</li>
+              <li><strong>网络恢复直连</strong>：监听 <span class="inline-code">online</span> 事件立即归零退避并重连。</li>
+            </ul>
+
+            <div class="code-block"><span class="kw">const</span> delay = Math.<span class="fn">min</span>(<span class="num">15_000</span>, <span class="num">500</span> * <span class="num">2</span> ** attempt);
+<span class="kw">const</span> jitter = Math.<span class="fn">round</span>(delay * <span class="num">0.2</span> * Math.<span class="fn">random</span>());
+reconnectTimer = <span class="fn">setTimeout</span>(connect, delay + jitter);</div>
+
+            <div style="color: #86efac; font-size: 12.5px;">● 正在运行弱网断连回放测试 (14/16)…</div>
+          </div>
+        </div>
+
+        <div class="composer-wrap" style="padding: 10px 14px 12px;">
+          <div class="composer">
+            <div class="composer-placeholder">在副窗直接继续对话…</div>
+            <div class="composer-bar">
+              <div class="composer-tags">
+                <span class="chip model">Gemini · Medium</span>
+              </div>
+              <span class="send-btn">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</body>
+</html>
