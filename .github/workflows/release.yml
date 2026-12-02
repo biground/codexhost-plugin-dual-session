@@ -1,0 +1,39 @@
+name: Release Dual Session Extension
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build and test
+        run: |
+          npm run build
+          npm test
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")
+          ZIP_FILE="dist/dual-session-${VERSION}.zip"
+          gh release create "${GITHUB_REF_NAME}" \
+            "${ZIP_FILE}" \
+            "assets/icon.png" \
+            "assets/preview.png" \
+            --title "Dual Session ${GITHUB_REF_NAME}" \
+            --generate-notes
