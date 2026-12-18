@@ -73,6 +73,78 @@ export function isDesktopViewport(viewportWidth) {
   return Number.isFinite(width) && width >= MIN_DESKTOP_WIDTH;
 }
 
+function elementMatchesOrContains(node, selector) {
+  if (!node || node.nodeType !== 1) return false;
+  if (typeof node.matches === "function" && node.matches(selector)) return true;
+  if (typeof node.querySelector === "function" && node.querySelector(selector) !== null) return true;
+  return false;
+}
+
+export function classifyMutations(
+  records,
+  { isDesktop, paneOpen, hasMountedBadges, hasMountedMenus },
+) {
+  const checkMenus = Boolean(isDesktop || hasMountedMenus);
+  const checkRows = Boolean(paneOpen || hasMountedBadges);
+  if (!checkMenus && !checkRows) {
+    return { rows: false, menus: false };
+  }
+  let rows = false;
+  let menus = false;
+  for (const record of records) {
+    if (!record) continue;
+    if (record.type === "attributes") {
+      if (checkMenus && record.attributeName === "aria-expanded") menus = true;
+      if (checkRows && record.attributeName === "data-row-key") rows = true;
+    } else if (record.type === "childList") {
+      const target = record.target;
+      const targetIsElement = Boolean(target && target.nodeType === 1);
+      if (checkMenus && !menus) {
+        if (
+          targetIsElement &&
+          typeof target.closest === "function" &&
+          target.closest('[role="menu"]')
+        ) {
+          menus = true;
+        } else {
+          for (const list of [record.addedNodes, record.removedNodes]) {
+            if (!list) continue;
+            for (const node of list) {
+              if (elementMatchesOrContains(node, '[role="menu"]')) {
+                menus = true;
+                break;
+              }
+            }
+            if (menus) break;
+          }
+        }
+      }
+      if (checkRows && !rows) {
+        if (
+          targetIsElement &&
+          typeof target.closest === "function" &&
+          target.closest(SESSION_ROW_SELECTOR)
+        ) {
+          rows = true;
+        } else {
+          for (const list of [record.addedNodes, record.removedNodes]) {
+            if (!list) continue;
+            for (const node of list) {
+              if (elementMatchesOrContains(node, SESSION_ROW_SELECTOR)) {
+                rows = true;
+                break;
+              }
+            }
+            if (rows) break;
+          }
+        }
+      }
+    }
+    if ((!checkMenus || menus) && (!checkRows || rows)) break;
+  }
+  return { rows, menus };
+}
+
 export function isGuestLocation(search, hasParent) {
   if (!hasParent) return false;
   const params = new URLSearchParams(search || "");
@@ -352,13 +424,16 @@ async function activateHostMode(api) {
 
   const mountedMenuItems = new Set();
   const mountedRowBadges = new Map();
+  // Cache viewport width and refresh only on resize / explicit user actions so
+  // MutationObserver callbacks never read window.innerWidth during style-dirty frames.
+  let viewportWidth = win.innerWidth;
 
   function effectiveWidth() {
-    return clampPaneWidth(storedWidth, win.innerWidth);
+    return clampPaneWidth(storedWidth, viewportWidth);
   }
 
   function applyLayoutState() {
-    const active = paneOpen && isDesktopViewport(win.innerWidth);
+    const active = paneOpen && isDesktopViewport(viewportWidth);
     if (active) {
       const width = effectiveWidth();
       doc.documentElement.style.setProperty(PANE_WIDTH_VAR, `${width}px`);
@@ -456,7 +531,8 @@ async function activateHostMode(api) {
 
   function syncSideRowMarkers() {
     if (api.signal.aborted) return;
-    const activeSideId = paneOpen && isDesktopViewport(win.innerWidth) ? sideThreadId : null;
+    const activeSideId = paneOpen && isDesktopViewport(viewportWidth) ? sideThreadId : null;
+    if (!activeSideId && mountedRowBadges.size === 0) return;
     const msg = createMessages(getDocumentLocale(doc));
     const rows = doc.querySelectorAll(SESSION_ROW_SELECTOR);
     const seen = new Set();
@@ -617,8 +693,9 @@ async function activateHostMode(api) {
 
     resizer.addEventListener("pointermove", (event) => {
       if (!dragging) return;
+      viewportWidth = win.innerWidth;
       const dx = startX - event.clientX;
-      storedWidth = clampPaneWidth(startWidth + dx, win.innerWidth);
+      storedWidth = clampPaneWidth(startWidth + dx, viewportWidth);
       applyLayoutState();
     });
 
@@ -642,7 +719,8 @@ async function activateHostMode(api) {
 
   function openInSidePane(threadId, titleHint) {
     if (!threadId || api.signal.aborted) return;
-    if (!isDesktopViewport(win.innerWidth)) return;
+    viewportWidth = win.innerWidth;
+    if (!isDesktopViewport(viewportWidth)) return;
 
     if (paneOpen && sideThreadId === threadId) {
       applyLayoutState();
@@ -862,7 +940,7 @@ async function activateHostMode(api) {
 
   function injectIntoMenu(menu) {
     if (api.signal.aborted) return;
-    if (!isDesktopViewport(win.innerWidth)) return;
+    if (!isDesktopViewport(viewportWidth)) return;
     if (menu.closest('[role="menu"]') !== menu) return;
     if (menu.hasAttribute("data-dockkit-tab-menu")) return;
     if (hasExpandedNonSessionRow(doc)) return;
@@ -910,8 +988,8 @@ async function activateHostMode(api) {
 
   function syncOpenMenus() {
     if (api.signal.aborted) return;
-    if (!isDesktopViewport(win.innerWidth)) {
-      clearInjectedMenus();
+    if (!isDesktopViewport(viewportWidth)) {
+      if (mountedMenuItems.size > 0) clearInjectedMenus();
       return;
     }
     for (const menu of doc.querySelectorAll('[role="menu"]')) {
@@ -945,13 +1023,22 @@ async function activateHostMode(api) {
   }
 
   let scheduled = false;
-  function scheduleSync() {
-    if (scheduled || api.signal.aborted) return;
+  let pendingRowSync = false;
+  let pendingMenuSync = false;
+  function scheduleSync({ rows = false, menus = false } = {}) {
+    if (api.signal.aborted || (!rows && !menus)) return;
+    pendingRowSync ||= rows;
+    pendingMenuSync ||= menus;
+    if (scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      syncSideRowMarkers();
-      syncOpenMenus();
+      const runRows = pendingRowSync;
+      const runMenus = pendingMenuSync;
+      pendingRowSync = false;
+      pendingMenuSync = false;
+      if (runRows) syncSideRowMarkers();
+      if (runMenus) syncOpenMenus();
     });
   }
 
@@ -961,6 +1048,7 @@ async function activateHostMode(api) {
 
   const onResize = () => {
     if (api.signal.aborted) return;
+    viewportWidth = win.innerWidth;
     applyLayoutState();
     syncSideRowMarkers();
     syncOpenMenus();
@@ -975,8 +1063,16 @@ async function activateHostMode(api) {
     }
   });
 
-  const observer = new MutationObserver(() => {
-    scheduleSync();
+  const observer = new MutationObserver((records) => {
+    const needed = classifyMutations(records, {
+      isDesktop: isDesktopViewport(viewportWidth),
+      paneOpen,
+      hasMountedBadges: mountedRowBadges.size > 0,
+      hasMountedMenus: mountedMenuItems.size > 0,
+    });
+    if (needed.rows || needed.menus) {
+      scheduleSync(needed);
+    }
   });
   observer.observe(doc.body ?? doc.documentElement, {
     childList: true,

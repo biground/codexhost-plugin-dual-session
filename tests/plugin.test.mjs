@@ -9,6 +9,7 @@ import {
   MIN_PANE_WIDTH,
   buildGuestUrl,
   clampPaneWidth,
+  classifyMutations,
   createMessages,
   isDesktopViewport,
   isGuestLocation,
@@ -112,4 +113,71 @@ test("style.css contains host frame shrink and guest sidebar hide rules", async 
   assert.match(css, /\[data-cx-region="sidebar"\]/);
   assert.match(css, /\[data-conversation-header-corner\]/);
   assert.match(css, /\[data-sidebar-right-expand\]/);
+});
+
+test("classifyMutations skips unrelated DOM churn and narrow viewports while catching menus and rows", () => {
+  const makeEl = ({ matches = () => false, querySelector = () => null, closest = () => null } = {}) => ({
+    nodeType: 1,
+    matches,
+    querySelector,
+    closest,
+  });
+
+  const plainDiv = makeEl();
+  const menuEl = makeEl({ matches: (sel) => sel === '[role="menu"]' });
+  const rowEl = makeEl({ matches: (sel) => sel === '[role="treeitem"][data-row-key]' });
+
+  // Narrow viewport with nothing mounted short-circuits immediately.
+  assert.deepEqual(
+    classifyMutations(
+      [{ type: "childList", target: plainDiv, addedNodes: [menuEl], removedNodes: [] }],
+      { isDesktop: false, paneOpen: false, hasMountedBadges: false, hasMountedMenus: false },
+    ),
+    { rows: false, menus: false },
+  );
+
+  // Unrelated chat/drawer mutations on desktop with pane closed schedule no work.
+  assert.deepEqual(
+    classifyMutations(
+      [{ type: "childList", target: plainDiv, addedNodes: [plainDiv], removedNodes: [] }],
+      { isDesktop: true, paneOpen: false, hasMountedBadges: false, hasMountedMenus: false },
+    ),
+    { rows: false, menus: false },
+  );
+
+  // Menu insertion or aria-expanded change triggers menu sync only.
+  assert.deepEqual(
+    classifyMutations(
+      [{ type: "childList", target: plainDiv, addedNodes: [menuEl], removedNodes: [] }],
+      { isDesktop: true, paneOpen: false, hasMountedBadges: false, hasMountedMenus: false },
+    ),
+    { rows: false, menus: true },
+  );
+  assert.deepEqual(
+    classifyMutations([{ type: "attributes", attributeName: "aria-expanded", target: plainDiv }], {
+      isDesktop: true,
+      paneOpen: false,
+      hasMountedBadges: false,
+      hasMountedMenus: false,
+    }),
+    { rows: false, menus: true },
+  );
+
+  // Row mutations trigger row sync when side pane is open or badges are mounted.
+  assert.deepEqual(
+    classifyMutations(
+      [{ type: "childList", target: plainDiv, addedNodes: [rowEl], removedNodes: [] }],
+      { isDesktop: true, paneOpen: true, hasMountedBadges: false, hasMountedMenus: false },
+    ),
+    { rows: true, menus: false },
+  );
+  assert.deepEqual(
+    classifyMutations([{ type: "attributes", attributeName: "data-row-key", target: rowEl }], {
+      isDesktop: true,
+      paneOpen: false,
+      hasMountedBadges: true,
+      hasMountedMenus: false,
+    }),
+    { rows: true, menus: false },
+  );
 });
